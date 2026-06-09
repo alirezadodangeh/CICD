@@ -1,0 +1,71 @@
+services:
+  gitlab:
+    image: gitlab/gitlab-ce:latest
+    container_name: cicd-gitlab
+    restart: unless-stopped
+    hostname: gitlab.local
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'http://localhost:8929'
+        gitlab_rails['gitlab_shell_ssh_port'] = 2222
+    ports:
+      - "8929:8929"
+      - "2222:22"
+    volumes:
+      - gitlab-config:/etc/gitlab
+      - gitlab-logs:/var/log/gitlab
+      - gitlab-data:/var/opt/gitlab
+    shm_size: "256m"
+    networks:
+      - cicd-net
+
+  registry:
+    image: registry:2
+    container_name: cicd-registry
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      REGISTRY_STORAGE_DELETE_ENABLED: "true"
+    volumes:
+      - registry-data:/var/lib/registry
+    networks:
+      - cicd-net
+
+  runner:
+    build:
+      context: .
+      dockerfile: Dockerfile.runner
+    container_name: cicd-runner
+    restart: unless-stopped
+    depends_on:
+      - gitlab
+      - registry
+    volumes:
+      - ./runner-config.toml:/etc/gitlab-runner/config.toml:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - cicd-net
+
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: cicd-portainer
+    restart: unless-stopped
+    ports:
+      - "9010:9000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer-data:/data
+    networks:
+      - cicd-net
+
+volumes:
+  gitlab-config:
+  gitlab-logs:
+  gitlab-data:
+  registry-data:
+  portainer-data:
+
+networks:
+  cicd-net:
+    driver: bridge

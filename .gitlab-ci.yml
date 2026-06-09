@@ -1,0 +1,117 @@
+stages:
+  - lint
+  - test
+  - build
+  - push
+  - deploy
+
+variables:
+  REGISTRY: localhost:5000
+  CLIENT_IMAGE: localhost:5000/cicd-demo-client
+  API_IMAGE: localhost:5000/cicd-demo-api
+
+.skip_on_cd_only:
+  rules:
+    - if: '$CD_ONLY == "true"'
+      when: never
+    - when: on_success
+
+.ci_only_skip_push_deploy:
+  rules:
+    - if: '$CD_ONLY == "true"'
+      when: never
+    - if: '$CI_ONLY == "true"'
+      when: never
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: on_success
+
+lint:client:
+  stage: lint
+  extends: .skip_on_cd_only
+  script:
+    - cd client
+    - npm ci
+    - npm run lint
+  cache:
+    key: client-npm
+    paths:
+      - client/node_modules/
+
+lint:server:
+  stage: lint
+  extends: .skip_on_cd_only
+  script:
+    - cd server
+    - npm ci
+    - npm run lint
+  cache:
+    key: server-npm
+    paths:
+      - server/node_modules/
+
+test:client:
+  stage: test
+  extends: .skip_on_cd_only
+  script:
+    - cd client
+    - npm ci
+    - npm run test
+  cache:
+    key: client-npm
+    paths:
+      - client/node_modules/
+
+test:server:
+  stage: test
+  extends: .skip_on_cd_only
+  script:
+    - cd server
+    - npm ci
+    - npm run test
+  cache:
+    key: server-npm
+    paths:
+      - server/node_modules/
+
+build:client:
+  stage: build
+  extends: .skip_on_cd_only
+  script:
+    - export CLIENT_VERSION=$(node -p "JSON.parse(require('fs').readFileSync('client/package.json')).version")
+    - docker build -t $CLIENT_IMAGE:$CLIENT_VERSION -t $CLIENT_IMAGE:$CI_COMMIT_SHORT_SHA -t $CLIENT_IMAGE:latest ./client
+
+build:server:
+  stage: build
+  extends: .skip_on_cd_only
+  script:
+    - export API_VERSION=$(node -p "JSON.parse(require('fs').readFileSync('server/package.json')).version")
+    - docker build -t $API_IMAGE:$API_VERSION -t $API_IMAGE:$CI_COMMIT_SHORT_SHA -t $API_IMAGE:latest ./server
+
+push:images:
+  stage: push
+  extends: .ci_only_skip_push_deploy
+  needs:
+    - build:client
+    - build:server
+  script:
+    - export CLIENT_VERSION=$(node -p "JSON.parse(require('fs').readFileSync('client/package.json')).version")
+    - export API_VERSION=$(node -p "JSON.parse(require('fs').readFileSync('server/package.json')).version")
+    - docker push $CLIENT_IMAGE:$CLIENT_VERSION
+    - docker push $CLIENT_IMAGE:$CI_COMMIT_SHORT_SHA
+    - docker push $CLIENT_IMAGE:latest
+    - docker push $API_IMAGE:$API_VERSION
+    - docker push $API_IMAGE:$CI_COMMIT_SHORT_SHA
+    - docker push $API_IMAGE:latest
+
+deploy:local:
+  stage: deploy
+  rules:
+    - if: '$CD_ONLY == "true"'
+      when: on_success
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_ONLY != "true"'
+      when: on_success
+  script:
+    - docker compose -f docker-compose.yml pull || true
+    - docker compose -f docker-compose.yml up -d
+    - docker compose -f docker-compose.yml ps
+    - echo "App deployed at http://localhost:8080"

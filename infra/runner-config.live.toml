@@ -1,0 +1,15 @@
+concurrent = 1
+check_interval = 0
+shutdown_timeout = 0
+
+[session_server]
+  session_timeout = 1800
+
+[[runners]]
+  name = "cicd-local-runner"
+  url = "http://gitlab:8929"
+  id = 1
+  token = "glrt-82CSlkSlbgQbbf2HexlZ_286MQpwOjEKdDozCnU6MQ8.01.170tsr0wc"
+  token_obtained_at = 2026-06-08T08:00:18Z
+  token_expires_at = 0001-01-01T00:00:00Z
+  executor = "shell"

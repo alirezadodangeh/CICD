@@ -1,0 +1,20 @@
+FROM gitlab/gitlab-runner:latest
+
+USER root
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    git \
+    docker.io \
+    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && mkdir -p /usr/local/lib/docker/cli-plugins \
+    && curl -SL "https://github.com/docker/compose/releases/download/v2.24.5/docker-compose-linux-x86_64" \
+       -o /usr/local/lib/docker/cli-plugins/docker-compose \
+    && chmod +x /usr/local/lib/docker/cli-plugins/docker-compose \
+    && usermod -aG docker gitlab-runner \
+    && usermod -aG root gitlab-runner \
+    && rm -rf /var/lib/apt/lists/*
+
+# باید root بماند تا runner از /etc/gitlab-runner/config.toml استفاده کند
